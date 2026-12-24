@@ -1,0 +1,40 @@
+# NEXUS AI architecture
+
+## Deployment
+The current foundation runs a FastAPI process, a React SPA and PostgreSQL. Compose starts PostgreSQL for local development. The planned deployment adds a Celery worker, Qdrant and Redis as later phases require them. API and worker will share domain code and configuration. Compose is for local development; production requires managed secrets, TLS, backups and deployment-specific hardening.
+
+## Modules
+- **Identity** owns principals, workspace membership and authorization.
+- **Assistant** owns conversations, messages and user-facing requests.
+- **Agents** owns versioned agent definitions, tool permissions and execution records.
+- **Workflows** owns versioned DAG definitions, validation, triggers and run lifecycle.
+- **Knowledge** owns document ingestion, chunk metadata and retrieval.
+- **Orchestration** translates approved definitions into LangGraph graphs and manages model and tool adapters. Domain modules never import LangGraph.
+- **Platform** supplies configuration, database sessions, logging, errors and infrastructure adapters.
+
+Dependencies point from API and task entry points to application services, then domain types and ports. Infrastructure implements ports. Compose dependencies at entry points. Keep transactions in application services.
+
+## Communication
+The API exposes /health/live and /health/ready separately from the /api/v1 router. Readiness checks PostgreSQL. The browser currently displays readiness through the Vite proxy. Business endpoints will use versioned JSON under /api/v1. Use SSE for assistant progress when implemented, with reconnect cursors and authorization on every stream. Short operations run in the API. Long operations persist a run and outbox event in one PostgreSQL transaction. An outbox dispatcher publishes run IDs to Celery via Redis. Workers claim runs idempotently, update status and persist results. Redis is ephemeral transport/cache, never the system of record. Poll run status as a fallback.
+
+## Data
+The SQLAlchemy base, session factory and Alembic migrations are implemented. The identity migration adds users, workspaces and memberships. Workspace routes use a service and repository and are available only outside production until authorization is implemented. PostgreSQL will be authoritative for business data. Use UUID primary keys, UTC timestamps, foreign keys and workspace_id on tenant-owned records. Proposed tables:
+- users, workspaces, memberships (unique workspace/user)
+- conversations, messages (ordered per conversation)
+- agents, agent_versions (immutable version number per agent)
+- workflows, workflow_versions (immutable validated graph definition)
+- runs, run_steps (definition version, status, attempt, timestamps, error code)
+- documents, document_chunks (source hash, embedding model/version, vector ID)
+- approvals, audit_events, outbox_events
+
+Index workspace and creation time for lists, foreign keys for joins, and pending outbox events for dispatch. Use Alembic migrations. Qdrant stores derived vectors with workspace and document IDs in payloads; enforce workspace filters server-side and recheck access in PostgreSQL. Rebuild vectors from source documents. Store source content in PostgreSQL initially with size limits; move large files to object storage when needed. Avoid storing secrets in definitions.
+
+## AI execution
+Use current LangGraph StateGraph APIs with typed state and explicit nodes and edges. Resolve model providers through an injected interface and allowlisted configuration. Validate tool arguments and authorize each invocation outside model control. Bound steps, time, tokens and retries. Persist graph checkpoints in a dedicated PostgreSQL schema using the supported checkpointer when resumability is introduced. Scope thread IDs to authorized runs. Treat checkpoints as sensitive data. Human approvals gate side effects and resume only after authorization. Record model usage and version identifiers. LangSmith tracing is opt-in with redaction and retention controls.
+
+## Security and reliability
+Authenticate via an OIDC provider, validate tokens and enforce workspace membership at every boundary. Use least-privilege service identities, encrypted transport, secret management, restrictive CORS and rate limits. Treat retrieved content and model output as untrusted. Restrict network egress and tool capabilities, require approval for consequential actions, and audit access and changes. Use structured logs with correlation IDs and avoid logging secrets or raw prompts. Retry transient failures with bounded backoff; use idempotency keys for side effects. Monitor queue lag, failed runs, latency and spend. Test tenant isolation, duplicate delivery, timeouts and recovery.
+
+## Risks
+Prompt injection can redirect tools, so enforce capabilities independently. At-least-once delivery can duplicate work, so use durable claims and idempotent effects. Checkpoint and definition changes can break resumes, so pin versions per run. Vector drift requires reconciliation and reindexing. Provider outages and costs require limits and explicit failure states. Validate tracing privacy before enabling external export.
+

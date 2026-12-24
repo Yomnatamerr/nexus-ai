@@ -1,0 +1,42 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  color: #e5eaf4;
+  background: #0d1320;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+.shell { min-height: 100vh; background: radial-gradient(ellipse at 75% 0%, #1b2947, transparent 45%); }
+.topbar {
+  height: 72px; padding: 0 max(24px, calc((100vw - 1100px) / 2));
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid #2b354a; background: #111827;
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 750; letter-spacing: .08em; }
+.mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #735df0; }
+.ai { color: #ad9fff; }
+.environment, .intro, .panel p, .area span { color: #aab6cc; }
+.environment { font-size: .9rem; }
+.content { max-width: 1100px; margin: auto; padding: 72px 24px; }
+.eyebrow { text-transform: uppercase; color: #b2a6ff; font-size: .72rem; font-weight: 700; letter-spacing: .15em; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.1; margin: 14px 0; letter-spacing: -.045em; }
+.intro { font-size: 1.12rem; margin: 0 0 40px; }
+h2 { font-size: 1.35rem; margin: 6px 0 0; }
+.panel, .area { border: 1px solid #34405a; border-radius: 16px; background: #151e30; }
+.panel { padding: 26px; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.badge { padding: 6px 12px; border-radius: 20px; background: #293449; font-size: .85rem; }
+.badge.ready { background: #123e36; color: #8de7bf; }
+.badge.unavailable { background: #492c35; color: #ffb5bb; }
+button { border: 1px solid #6659bb; color: #e5e0ff; background: #29234b; border-radius: 8px; padding: 9px 14px; cursor: pointer; font: inherit; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 2px solid #b2a6ff; outline-offset: 3px; }
+.scope { margin-top: 40px; }
+.areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px; }
+.area { padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.area span { font-size: .85rem; }
+@media (max-width: 520px) {
+  .content { padding-top: 42px; }
+  .environment { display: none; }
+}

@@ -1,0 +1,23 @@
+# Technical decisions
+
+## 001 â€” Modular monolith
+Keep business capabilities in one deployable codebase. Separate API and worker processes for latency and scaling. Split services only when ownership or measured load warrants it.
+
+## 002 â€” Storage ownership
+PostgreSQL owns durable records and transactions. Redis brokers Celery tasks and holds disposable cache entries. Qdrant is a derived search index. Use an outbox to bridge database commits and task publication.
+
+## 003 â€” Orchestration boundary
+Use LangGraph StateGraph and supported checkpointers behind an orchestration interface. Use LangChain integrations for provider adapters where useful. Follow the official [Graph API](https://docs.langchain.com/oss/python/langgraph/use-graph-api) and [persistence](https://docs.langchain.com/oss/python/langgraph/persistence) documentation. Pin graph and definition versions for durable runs.
+
+## 004 â€” Contracts and configuration
+Use Pydantic v2 for boundary validation and pydantic-settings for environment configuration. Use FastAPI dependencies at the HTTP boundary and constructor injection in services. Map domain errors to stable HTTP codes and sanitized responses.
+
+## 005 â€” Conventions
+Use Python type hints, snake_case modules and functions, PascalCase classes, and Ruff formatting/linting. Use strict TypeScript, functional React components and feature folders. Keep tests alongside clear unit/integration boundaries. Use UTC and explicit IDs in API contracts. Review migrations and dependency updates in Git.
+
+## 006 â€” Dependency management
+Use Python 3.12 and Node 22.12+ as initial runtime targets. Constrain stable major versions in manifests and generate lockfiles during foundation setup. Resolve and test the complete dependency set before deployment. Pin container versions or digests in deployment environments. No provider credentials belong in source control.
+
+## 007 â€” Local infrastructure
+Compose starts PostgreSQL, runs migrations and starts the API. Redis and Qdrant are deferred. Bind published ports to loopback. Supply local credentials through .env copied from .env.example. The API runs locally with Uvicorn or in a container; worker deployment is deferred.
+
