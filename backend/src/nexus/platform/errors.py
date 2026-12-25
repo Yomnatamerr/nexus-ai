@@ -8,6 +8,18 @@ from starlette.exceptions import HTTPException
 logger = logging.getLogger("nexus.errors")
 
 
+class AuthenticationError(Exception):
+    """Authentication could not be completed."""
+
+
+class AuthorizationError(Exception):
+    """The authenticated user lacks permission."""
+
+
+class ConflictError(Exception):
+    """A resource conflicts with an existing resource."""
+
+
 class NotFoundError(Exception):
     """A requested resource does not exist."""
 
@@ -17,6 +29,20 @@ def error_response(status: int, code: str, message: str) -> JSONResponse:
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AuthenticationError)
+    async def authentication_error(request: Request, exc: AuthenticationError) -> JSONResponse:
+        response = error_response(401, "unauthorized", "Invalid authentication credentials")
+        response.headers["WWW-Authenticate"] = "Bearer"
+        return response
+
+    @app.exception_handler(AuthorizationError)
+    async def authorization_error(request: Request, exc: AuthorizationError) -> JSONResponse:
+        return error_response(403, "forbidden", "Permission denied")
+
+    @app.exception_handler(ConflictError)
+    async def conflict_error(request: Request, exc: ConflictError) -> JSONResponse:
+        return error_response(409, "conflict", "Resource already exists")
+
     @app.exception_handler(NotFoundError)
     async def not_found(request: Request, exc: NotFoundError) -> JSONResponse:
         return error_response(404, "not_found", "Resource not found")

@@ -21,3 +21,10 @@ Use Python 3.12 and Node 22.12+ as initial runtime targets. Constrain stable maj
 ## 007 â€” Local infrastructure
 Compose starts PostgreSQL, runs migrations and starts the API. Redis and Qdrant are deferred. Bind published ports to loopback. Supply local credentials through .env copied from .env.example. The API runs locally with Uvicorn or in a container; worker deployment is deferred.
 
+## 008 — Password authentication
+
+Use Argon2id for password storage and PyJWT with a fixed HS256 algorithm, issuer and audience. Use short lived access tokens and rotating refresh tokens. Persist refresh token identifier digests and session revocation state in PostgreSQL so logout, password changes and refresh-token replay invalidate the session.
+
+## 009 — Tenant authorization
+
+Resolve identity from the bearer token and require an active database session on every protected request. Workspace reads and writes include membership predicates in repository queries. Services enforce role rules and repositories repeat authorization checks before mutations. Do not add tenant data endpoints until their service and repository paths preserve that scoping.

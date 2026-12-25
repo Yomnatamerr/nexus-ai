@@ -1,7 +1,7 @@
 # Implementation roadmap
 
-1. **Foundation** â€” Add FastAPI app factory, typed settings, health endpoints, structured errors/logging and pytest smoke tests. Add React/Vite entry point and CI checks. Establish dependency locks.
-2. **Persistence and identity** â€” Add OIDC validation and workspace authorization tests. The initial identity schema and migrations are in place.
+1. **Foundation** — FastAPI, settings, health checks, structured logs, centralized errors, React and Docker setup are implemented.
+2. **Persistence and identity** — PostgreSQL migrations, users, memberships, registration, password login, JWT sessions, profiles, RBAC and workspace isolation are implemented. OIDC integration remains future work.
 3. **Assistant** â€” Implement conversation APIs and provider interface. Add a bounded LangGraph assistant, streaming and fake-provider tests.
 4. **Durable execution** â€” Add run records, transactional outbox, dispatcher and Celery worker. Test duplicate delivery, retries, cancellation and recovery.
 5. **Agent management** â€” Version definitions, validate tools and enforce permissions and approvals. Add audit and API/UI management.
@@ -11,4 +11,4 @@
 
 ## Next phase
 
-Implement authentication and workspace authorization after approval.
+Implement the assistant module and its first bounded LangGraph workflow after approval.

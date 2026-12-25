@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, delete
 
 from nexus.app import create_app
-from nexus.models import Base, Workspace
+from nexus.models import AuthSession, Base, User, Workspace
 from nexus.platform.config import Settings
 
 pytestmark = pytest.mark.skipif(
@@ -37,14 +37,40 @@ def test_workspace_persists_in_postgres():
     settings = Settings(_env_file=None, NEXUS_ENV="test", DATABASE_URL=url)
     engine = create_engine(url, hide_parameters=True)
     workspace_id = None
+    user_id = None
     try:
         with TestClient(create_app(settings)) as client:
-            response = client.post("/api/v1/workspaces", json={"name": "Integration test"})
+            email = f"{uuid4().hex}@example.com"
+            registration = client.post(
+                "/api/v1/auth/register",
+                json={"email": email, "password": "Postgres-test-password-123"},
+            )
+            assert registration.status_code == 201
+            user_id = UUID(registration.json()["id"])
+            tokens = client.post(
+                "/api/v1/auth/login",
+                json={"email": email, "password": "Postgres-test-password-123"},
+            ).json()
+            response = client.post(
+                "/api/v1/workspaces",
+                json={"name": "Integration test"},
+                headers={"Authorization": f"Bearer {tokens['access_token']}"},
+            )
             assert response.status_code == 201
             workspace_id = UUID(response.json()["id"])
-            assert client.get(f"/api/v1/workspaces/{workspace_id}").json() == response.json()
+            assert (
+                client.get(
+                    f"/api/v1/workspaces/{workspace_id}",
+                    headers={"Authorization": f"Bearer {tokens['access_token']}"},
+                ).json()
+                == response.json()
+            )
     finally:
         if workspace_id is not None:
             with engine.begin() as connection:
                 connection.execute(delete(Workspace).where(Workspace.id == workspace_id))
+        if user_id is not None:
+            with engine.begin() as connection:
+                connection.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+                connection.execute(delete(User).where(User.id == user_id))
         engine.dispose()

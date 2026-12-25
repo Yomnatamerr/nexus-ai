@@ -6,7 +6,9 @@ from uuid import uuid4
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
+from nexus.api.auth import router as auth_router
 from nexus.api.health import router as health_router
+from nexus.api.users import router as users_router
 from nexus.api.v1 import router as v1_router
 from nexus.api.workspaces import router as workspace_router
 from nexus.platform.config import Settings, get_settings
@@ -42,6 +44,7 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.database = db
+    app.state.settings = settings
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -51,9 +54,9 @@ def create_app(settings: Settings | None = None, database: Database | None = Non
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(v1_router)
-    if settings.environment != "production":
-        # Workspace routes are local scaffolding until authentication is implemented.
-        app.include_router(workspace_router, prefix="/api/v1")
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(users_router, prefix="/api/v1")
+    app.include_router(workspace_router, prefix="/api/v1")
 
     @app.middleware("http")
     async def log_request(request: Request, call_next):

@@ -26,3 +26,12 @@ def test_production_requires_password():
             NEXUS_ENV="production",
             DATABASE_URL="postgresql+psycopg://test@localhost:5432/test",
         )
+
+
+def test_production_requires_explicit_signing_secret():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            NEXUS_ENV="production",
+            DATABASE_URL="postgresql+psycopg://test:password@localhost:5432/test",
+        )

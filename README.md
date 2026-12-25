@@ -24,8 +24,9 @@ Python 3.12, Node.js 22.12+ with npm, and Docker with Compose. Run backend comma
    ```
 
    Keep DATABASE_URL consistent with the PostgreSQL user, password, database and host port. URL-encode special characters in credentials. Settings load from the environment and the root .env file. CORS_ORIGINS may be set to a JSON array of allowed frontend origins.
+   If port 5432 is already in use, choose a free POSTGRES_HOST_PORT and update the port in DATABASE_URL to match.
 
-3. Start PostgreSQL and apply the baseline migration.
+3. Start PostgreSQL and apply all pending migrations.
 
    ```powershell
    docker compose up -d --wait postgres
@@ -54,9 +55,13 @@ Python 3.12, Node.js 22.12+ with npm, and Docker with Compose. Run backend comma
 
 After copying .env, run `docker compose up --build -d --wait api`. Compose waits for PostgreSQL, runs migrations, then starts the API at http://localhost:8000. Use `docker compose logs migrate api` to inspect startup. The frontend can run separately with npm.
 
-## API and security
+## Authentication and access
 
-Swagger is available at /docs and the OpenAPI schema at /openapi.json outside production. /api/v1 returns platform information. Development and test environments also expose workspace creation and lookup under /api/v1/workspaces. These routes have no authentication and are disabled in production until identity and authorization are implemented. Keep development instances on trusted networks.
+Swagger is available at /docs and the OpenAPI schema at /openapi.json outside production. Register with POST /api/v1/auth/register, log in with POST /api/v1/auth/login, rotate refresh tokens with POST /api/v1/auth/refresh, and revoke the current session with POST /api/v1/auth/logout. Send access tokens as `Authorization: Bearer <token>`. The API stores Argon2id password hashes and only a digest of the current refresh token ID. Access tokens expire after 15 minutes. Refresh tokens rotate on use and last 30 days.
+
+Use GET or PATCH /api/v1/users/me for the signed-in profile. Use POST, PATCH and DELETE under /api/v1/workspaces/{workspace_id}/members for role-controlled member management. Changing a password revokes every session. Workspace routes require authentication and return data only for workspaces where the caller has a membership. Owners and admins can manage members according to their role. The first account that creates a workspace becomes its owner.
+
+Set NEXUS_JWT_SECRET to a cryptographically random value of at least 32 characters in production. When omitted, the API generates a development key at startup. Changing that key invalidates all tokens. Use HTTPS and an edge rate limit for registration and login in deployed environments. Email verification, password recovery and MFA need a configured identity or email provider and are not part of this phase.
 
 ## Verification
 
