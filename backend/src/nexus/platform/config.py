@@ -1,4 +1,5 @@
 import secrets
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -43,8 +44,36 @@ class Settings(BaseSettings):
         validation_alias="CORS_ORIGINS",
     )
 
+    llm_provider: Literal["mock", "openai", "anthropic", "google_genai"] = Field(
+        default="mock", validation_alias="LLM_PROVIDER"
+    )
+    llm_model: str = Field(
+        default="mock", min_length=1, max_length=200, validation_alias="LLM_MODEL"
+    )
+    llm_api_key: SecretStr | None = Field(default=None, validation_alias="LLM_API_KEY")
+    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    google_api_key: SecretStr | None = Field(default=None, validation_alias="GOOGLE_API_KEY")
+    llm_temperature: float = Field(default=0.2, ge=0, le=2, validation_alias="LLM_TEMPERATURE")
+    llm_max_tokens: int = Field(default=1024, gt=0, le=200_000, validation_alias="LLM_MAX_TOKENS")
+    llm_timeout_seconds: float = Field(
+        default=30, gt=0, le=300, validation_alias="LLM_TIMEOUT_SECONDS"
+    )
+    llm_max_retries: int = Field(default=2, ge=0, le=5, validation_alias="LLM_MAX_RETRIES")
+    llm_retry_backoff_seconds: float = Field(
+        default=0.25, ge=0, le=10, validation_alias="LLM_RETRY_BACKOFF_SECONDS"
+    )
+    llm_input_cost_per_million: Decimal | None = Field(
+        default=None, ge=0, validation_alias="LLM_INPUT_COST_PER_MILLION"
+    )
+    llm_output_cost_per_million: Decimal | None = Field(
+        default=None, ge=0, validation_alias="LLM_OUTPUT_COST_PER_MILLION"
+    )
+
     @model_validator(mode="after")
     def validate_database_url(self) -> "Settings":
+        if (self.llm_input_cost_per_million is None) != (self.llm_output_cost_per_million is None):
+            raise ValueError("Configure both LLM input and output cost rates, or neither")
         try:
             url = make_url(self.database_url.get_secret_value())
             valid = url.drivername == "postgresql+psycopg" and bool(url.host and url.database)

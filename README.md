@@ -81,3 +81,7 @@ Unit tests do not require PostgreSQL. Set TEST_DATABASE_URL to a dedicated Postg
 Stop local services with `docker compose down`. The database volume is retained. Changes to credentials in .env do not update an existing PostgreSQL volume. For URL-sensitive container credentials, set CONTAINER_DATABASE_URL to the encoded psycopg URL using host postgres.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) and [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md) for the planned architecture.
+
+## AI provider foundation
+
+The internal `nexus.ai` package provides a LangChain chat-model adapter, versioned prompt registry, typed structured output, bounded transient retries and token usage/cost reporting. Select `LLM_PROVIDER` (`mock`, `openai`, `anthropic` or `google_genai`) and `LLM_MODEL` in backend environment configuration. Provider credentials (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, or generic `LLM_API_KEY`) are server-side only. Cost estimates remain unavailable unless both per-million token rates are configured. The default mock provider makes no external requests.
