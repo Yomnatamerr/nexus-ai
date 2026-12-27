@@ -1,7 +1,9 @@
+from collections.abc import Sequence
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage
+from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
 from nexus.ai.errors import (
@@ -21,14 +23,21 @@ class LangChainChatProvider:
         self._model = model
 
     def complete(
-        self, messages: list[dict[str, str]], output_schema: type[BaseModel] | None = None
+        self,
+        messages: list[dict[str, str]] | list[BaseMessage],
+        output_schema: type[BaseModel] | None = None,
+        tools: Sequence[BaseTool] | None = None,
     ) -> ProviderReply:
         try:
             if output_schema is None:
-                result = self._model.invoke(messages)
-                content = result.content
-                usage = _usage(result)
+                model = self._model.bind_tools(list(tools)) if tools else self._model
+                result = model.invoke(messages)
+                return ProviderReply(content=result.content, usage=_usage(result), message=result)
             else:
+                if tools:
+                    raise InvalidModelResponse(
+                        "Structured output and tool binding cannot be combined"
+                    )
                 result = self._model.with_structured_output(output_schema, include_raw=True).invoke(
                     messages
                 )

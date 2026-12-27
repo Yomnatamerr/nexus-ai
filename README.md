@@ -85,3 +85,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and [TECHNICAL_DECISIONS.md](TECHNICAL_DE
 ## AI provider foundation
 
 The internal `nexus.ai` package provides a LangChain chat-model adapter, versioned prompt registry, typed structured output, bounded transient retries and token usage/cost reporting. Select `LLM_PROVIDER` (`mock`, `openai`, `anthropic` or `google_genai`) and `LLM_MODEL` in backend environment configuration. Provider credentials (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, or generic `LLM_API_KEY`) are server-side only. Cost estimates remain unavailable unless both per-million token rates are configured. The default mock provider makes no external requests.
+
+## LangGraph orchestration
+
+`nexus.orchestration` contains typed assistant state, a reusable assistant graph, conditional routing and an integrated ToolNode cycle. Pass only server-created, allowlisted LangChain tools to `build_assistant_graph(..., tools=...)`. The provider adapter binds that list to the configured model and preserves native `AIMessage` tool calls; LangGraph executes the matching tool and sends its `ToolMessage` back to the model for a final response. Tool code and each tool's user/workspace authorization remain server-owned. Requests cannot supply Python code or add tools. Ordinary replies end without entering ToolNode.
+
+`ConversationalAssistant.invoke()` and `.stream()` require a caller-supplied thread ID; the caller must authorize it for the current user. The default in-memory checkpointer is for development/tests. For persistent state, keep `postgres_checkpointer(settings)` open for the application lifespan and pass its saver to `build_assistant_graph()`. The saver initializes its checkpoint tables in PostgreSQL. Graph streams currently emit node updates after each node completes.

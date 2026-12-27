@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from langchain_core.messages import BaseMessage
+
 
 @dataclass(frozen=True)
 class TokenUsage:
@@ -20,3 +22,4 @@ class ModelResult:
     provider: str
     usage: TokenUsage
     estimated_cost: Decimal | None
+    message: BaseMessage | None = None

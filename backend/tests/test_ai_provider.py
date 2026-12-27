@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from langchain_core.messages import AIMessage
 from pydantic import BaseModel
 
 from nexus.ai.errors import ProviderAuthenticationError, ProviderTimeout
@@ -100,9 +101,7 @@ def test_provider_builder_receives_settings_and_secret_only_server_side():
 
     class FakeModel:
         def invoke(self, messages):
-            return type(
-                "Message", (), {"content": "ok", "usage_metadata": {}, "response_metadata": {}}
-            )()
+            return AIMessage(content="ok")
 
     def builder(**kwargs):
         captured.update(kwargs)
