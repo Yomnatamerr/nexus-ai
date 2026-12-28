@@ -76,7 +76,18 @@ npm run typecheck
 npm run build
 ```
 
-Unit tests do not require PostgreSQL. Set TEST_DATABASE_URL to a dedicated PostgreSQL psycopg URL, apply `alembic upgrade head` against that database, then run pytest to enable live readiness, migration consistency and workspace persistence tests. The persistence test creates and removes its own workspace.
+Unit tests do not require PostgreSQL. The LangGraph persistence integration test is skipped unless `TEST_DATABASE_URL` points to a dedicated PostgreSQL database. It opens and closes the actual application lifespan twice, verifies checkpoint and store survival, thread separation and cross-user memory isolation, and cleans up its LangGraph records. The test's restart is a new application lifespan in the same test process; it verifies database-backed restart semantics, not an operating-system process crash/recovery scenario. Configure a dedicated database and run (PowerShell):
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql+psycopg://nexus_test:encoded-password@localhost:5432/nexus_test"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+docker compose up -d --wait postgres
+$env:NEXUS_ENV = "development"
+.\.venv\Scripts\alembic upgrade head
+.\.venv\Scripts\python -m pytest backend/tests/integration -q
+```
+
+Create the dedicated database/user first; the Compose service creates only its configured default database. Do not point integration tests at a database containing application data.
 
 Stop local services with `docker compose down`. The database volume is retained. Changes to credentials in .env do not update an existing PostgreSQL volume. For URL-sensitive container credentials, set CONTAINER_DATABASE_URL to the encoded psycopg URL using host postgres.
 
@@ -90,4 +101,8 @@ The internal `nexus.ai` package provides a LangChain chat-model adapter, version
 
 `nexus.orchestration` contains typed assistant state, a reusable assistant graph, conditional routing and an integrated ToolNode cycle. Pass only server-created, allowlisted LangChain tools to `build_assistant_graph(..., tools=...)`. The provider adapter binds that list to the configured model and preserves native `AIMessage` tool calls; LangGraph executes the matching tool and sends its `ToolMessage` back to the model for a final response. Tool code and each tool's user/workspace authorization remain server-owned. Requests cannot supply Python code or add tools. Ordinary replies end without entering ToolNode.
 
-`ConversationalAssistant.invoke()` and `.stream()` require a caller-supplied thread ID; the caller must authorize it for the current user. The default in-memory checkpointer is for development/tests. For persistent state, keep `postgres_checkpointer(settings)` open for the application lifespan and pass its saver to `build_assistant_graph()`. The saver initializes its checkpoint tables in PostgreSQL. Graph streams currently emit node updates after each node completes.
+`ConversationalAssistant.invoke()` and `.stream()` use an internal thread ID; callers must authorize its conversation for the current user. The default in-memory checkpointer is used by tests. The application lifespan opens PostgreSQL `PostgresSaver` and `PostgresStore`, initializes their tables, then closes them on shutdown. Graph streams currently emit node updates after each node completes.
+
+Authenticated users can create and continue conversations at `/api/v1/conversations`; the database owns a separate conversation ID and private LangGraph thread ID for each user-owned conversation. `/api/v1/memories` supports user-scoped preference, semantic and episodic memory CRUD and relevance search. LangGraph `PostgresStore` namespaces memory by user and kind. Configure `MEMORY_EMBEDDING_API_KEY` or `OPENAI_API_KEY` to enable pgvector semantic indexing; without a key, bounded lexical relevance search remains available. The Compose PostgreSQL image includes pgvector. Context assembly retrieves a small query-matched set of memories, retains recent turns, and summarizes older history after the configured token threshold. OpenAI input accounting uses `tiktoken`; other providers use a conservative UTF-8 byte estimate, including message overhead, tool schemas, tool-call arguments and tool results. This is an estimate, not a provider tokenizer guarantee. The response reserve and summary cap are configurable. Long tool results and oversized latest user messages may be truncated while preserving tool-call IDs; tool calls and fixed prompt/tool schemas are retained intact and fail with 413 if they alone exceed the input budget.
+
+Memory APIs enforce per-user record-count, content-character and serialized metadata-byte limits through `MEMORY_MAX_RECORDS_PER_USER`, `MEMORY_MAX_CONTENT_CHARS` and `MEMORY_MAX_METADATA_BYTES`. Sequential memory creation requests enforce the configured record quota server-side. The count-then-write check is not atomic across application workers, so simultaneous create requests may exceed the quota. Atomic database-backed quota enforcement is a future production-hardening improvement. Memory creation is currently explicit through the memory API; conversations do not automatically extract or save long-term memories.
