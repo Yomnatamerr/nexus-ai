@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -22,6 +22,35 @@ services:
       NEXUS_ENV: ${NEXUS_ENV:-development}
       NEXUS_LOG_LEVEL: ${NEXUS_LOG_LEVEL:-INFO}
       NEXUS_JWT_SECRET: ${NEXUS_JWT_SECRET:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_MODEL: ${LLM_MODEL:-mock}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.2}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1024}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      MEMORY_EMBEDDING_API_KEY: ${MEMORY_EMBEDDING_API_KEY:-}
+      MEMORY_EMBEDDING_MODEL: ${MEMORY_EMBEDDING_MODEL:-text-embedding-3-small}
+      MEMORY_EMBEDDING_DIMENSIONS: ${MEMORY_EMBEDDING_DIMENSIONS:-1536}
+      DOCUMENT_EMBEDDING_PROVIDER: ${DOCUMENT_EMBEDDING_PROVIDER:-openai}
+      DOCUMENT_EMBEDDING_API_KEY: ${DOCUMENT_EMBEDDING_API_KEY:-${OPENAI_API_KEY:-}}
+      DOCUMENT_EMBEDDING_MODEL: ${DOCUMENT_EMBEDDING_MODEL:-text-embedding-3-small}
+      DOCUMENT_EMBEDDING_DIMENSIONS: ${DOCUMENT_EMBEDDING_DIMENSIONS:-1536}
+      DOCUMENT_MAX_UPLOAD_BYTES: ${DOCUMENT_MAX_UPLOAD_BYTES:-20971520}
+      DOCUMENT_CHUNK_SIZE_CHARS: ${DOCUMENT_CHUNK_SIZE_CHARS:-1200}
+      DOCUMENT_CHUNK_OVERLAP_CHARS: ${DOCUMENT_CHUNK_OVERLAP_CHARS:-200}
+      DOCUMENT_METADATA_MAX_BYTES: ${DOCUMENT_METADATA_MAX_BYTES:-8192}
+      RAG_CONTEXT_MAX_TOKENS: ${RAG_CONTEXT_MAX_TOKENS:-2000}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-nexus_documents}
+      CONTEXT_WINDOW_TOKENS: ${CONTEXT_WINDOW_TOKENS:-8192}
+      CONTEXT_SUMMARY_TRIGGER_TOKENS: ${CONTEXT_SUMMARY_TRIGGER_TOKENS:-6000}
+      CONTEXT_RECENT_MESSAGES: ${CONTEXT_RECENT_MESSAGES:-8}
+      MEMORY_CONTEXT_MAX_TOKENS: ${MEMORY_CONTEXT_MAX_TOKENS:-1000}
       DATABASE_URL: ${CONTAINER_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:?Set POSTGRES_USER}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB}}
     depends_on:
       postgres:
@@ -33,6 +62,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
+      qdrant:
+        condition: service_started
       migrate:
         condition: service_completed_successfully
     healthcheck:
@@ -40,5 +71,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-}
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
 volumes:
   postgres_data:
+  qdrant_data:

@@ -69,11 +69,106 @@ class Settings(BaseSettings):
     llm_output_cost_per_million: Decimal | None = Field(
         default=None, ge=0, validation_alias="LLM_OUTPUT_COST_PER_MILLION"
     )
+    memory_embedding_api_key: SecretStr | None = Field(
+        default=None, validation_alias="MEMORY_EMBEDDING_API_KEY"
+    )
+    memory_embedding_model: str = Field(
+        default="text-embedding-3-small",
+        min_length=1,
+        max_length=200,
+        validation_alias="MEMORY_EMBEDDING_MODEL",
+    )
+    memory_embedding_dimensions: int = Field(
+        default=1536, gt=0, le=20_000, validation_alias="MEMORY_EMBEDDING_DIMENSIONS"
+    )
+    qdrant_url: str = Field(default="http://localhost:6333", validation_alias="QDRANT_URL")
+    qdrant_api_key: SecretStr | None = Field(default=None, validation_alias="QDRANT_API_KEY")
+    qdrant_collection: str = Field(
+        default="nexus_documents",
+        min_length=1,
+        max_length=128,
+        validation_alias="QDRANT_COLLECTION",
+    )
+    document_embedding_provider: Literal["openai", "mock"] = Field(
+        default="openai", validation_alias="DOCUMENT_EMBEDDING_PROVIDER"
+    )
+    document_embedding_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("DOCUMENT_EMBEDDING_API_KEY", "OPENAI_API_KEY"),
+    )
+    document_embedding_model: str = Field(
+        default="text-embedding-3-small",
+        min_length=1,
+        max_length=200,
+        validation_alias="DOCUMENT_EMBEDDING_MODEL",
+    )
+    document_embedding_dimensions: int = Field(
+        default=1536, gt=0, le=20_000, validation_alias="DOCUMENT_EMBEDDING_DIMENSIONS"
+    )
+    document_max_upload_bytes: int = Field(
+        default=20 * 1024 * 1024,
+        ge=1024,
+        le=100 * 1024 * 1024,
+        validation_alias="DOCUMENT_MAX_UPLOAD_BYTES",
+    )
+    document_chunk_size_chars: int = Field(
+        default=1200, ge=200, le=10_000, validation_alias="DOCUMENT_CHUNK_SIZE_CHARS"
+    )
+    document_chunk_overlap_chars: int = Field(
+        default=200, ge=0, le=5_000, validation_alias="DOCUMENT_CHUNK_OVERLAP_CHARS"
+    )
+    document_metadata_max_bytes: int = Field(
+        default=8192, ge=128, le=1_000_000, validation_alias="DOCUMENT_METADATA_MAX_BYTES"
+    )
+    rag_context_max_tokens: int = Field(
+        default=2000, ge=0, le=20_000, validation_alias="RAG_CONTEXT_MAX_TOKENS"
+    )
+    context_window_tokens: int = Field(
+        default=8192, ge=1024, le=200_000, validation_alias="CONTEXT_WINDOW_TOKENS"
+    )
+    context_summary_trigger_tokens: int = Field(
+        default=6000, ge=512, le=180_000, validation_alias="CONTEXT_SUMMARY_TRIGGER_TOKENS"
+    )
+    context_recent_messages: int = Field(
+        default=8, ge=2, le=100, validation_alias="CONTEXT_RECENT_MESSAGES"
+    )
+    memory_context_max_tokens: int = Field(
+        default=1000, ge=0, le=20_000, validation_alias="MEMORY_CONTEXT_MAX_TOKENS"
+    )
+    context_response_reserve_tokens: int = Field(
+        default=1024, ge=128, le=100_000, validation_alias="CONTEXT_RESPONSE_RESERVE_TOKENS"
+    )
+    context_summary_max_tokens: int = Field(
+        default=768, ge=64, le=20_000, validation_alias="CONTEXT_SUMMARY_MAX_TOKENS"
+    )
+    memory_max_records_per_user: int = Field(
+        default=500, ge=1, le=100_000, validation_alias="MEMORY_MAX_RECORDS_PER_USER"
+    )
+    memory_max_metadata_bytes: int = Field(
+        default=4096, ge=128, le=1_000_000, validation_alias="MEMORY_MAX_METADATA_BYTES"
+    )
+    memory_max_content_chars: int = Field(
+        default=8000, ge=256, le=50_000, validation_alias="MEMORY_MAX_CONTENT_CHARS"
+    )
 
     @model_validator(mode="after")
     def validate_database_url(self) -> "Settings":
         if (self.llm_input_cost_per_million is None) != (self.llm_output_cost_per_million is None):
             raise ValueError("Configure both LLM input and output cost rates, or neither")
+        if self.context_summary_trigger_tokens >= self.context_window_tokens:
+            raise ValueError("Context summary trigger must be below the context window")
+        if self.document_chunk_overlap_chars >= self.document_chunk_size_chars:
+            raise ValueError("Document chunk overlap must be smaller than chunk size")
+        if (
+            self.context_response_reserve_tokens
+            + self.context_summary_max_tokens
+            + self.memory_context_max_tokens
+            + self.rag_context_max_tokens
+            >= self.context_window_tokens
+        ):
+            raise ValueError(
+                "Response, summary, memory and document context budgets must fit the context window"
+            )
         try:
             url = make_url(self.database_url.get_secret_value())
             valid = url.drivername == "postgresql+psycopg" and bool(url.host and url.database)

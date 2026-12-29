@@ -6,6 +6,7 @@ from langgraph.graph.message import add_messages
 
 class AssistantState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
+    summary: str
     execution_id: str
     execution_status: str
     started_at: str
@@ -15,3 +16,4 @@ class AssistantState(TypedDict, total=False):
     input_tokens: int
     output_tokens: int
     estimated_cost: str | None
+    sources: list[dict[str, object]]

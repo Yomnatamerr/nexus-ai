@@ -29,7 +29,7 @@ Python 3.12, Node.js 22.12+ with npm, and Docker with Compose. Run backend comma
 3. Start PostgreSQL and apply all pending migrations.
 
    ```powershell
-   docker compose up -d --wait postgres
+   docker compose up -d --wait postgres qdrant
    .\.venv\Scripts\alembic upgrade head
    ```
 
@@ -102,6 +102,12 @@ The internal `nexus.ai` package provides a LangChain chat-model adapter, version
 `nexus.orchestration` contains typed assistant state, a reusable assistant graph, conditional routing and an integrated ToolNode cycle. Pass only server-created, allowlisted LangChain tools to `build_assistant_graph(..., tools=...)`. The provider adapter binds that list to the configured model and preserves native `AIMessage` tool calls; LangGraph executes the matching tool and sends its `ToolMessage` back to the model for a final response. Tool code and each tool's user/workspace authorization remain server-owned. Requests cannot supply Python code or add tools. Ordinary replies end without entering ToolNode.
 
 `ConversationalAssistant.invoke()` and `.stream()` use an internal thread ID; callers must authorize its conversation for the current user. The default in-memory checkpointer is used by tests. The application lifespan opens PostgreSQL `PostgresSaver` and `PostgresStore`, initializes their tables, then closes them on shutdown. Graph streams currently emit node updates after each node completes.
+
+## Document RAG
+
+Authenticated document endpoints are under `/api/v1/documents`: upload PDF, DOCX or UTF-8 TXT with `POST`, list/get with `GET`, query with `POST /search`, re-index with `POST /{document_id}/reindex`, and remove with `DELETE /{document_id}`. Upload processing persists the source and reports each stage (`uploaded`, `extracting`, `chunking`, `embedding`, `indexing`, `ready` or `failed`) with an error message on failure. PDF pages retain page attribution; DOCX/TXT sources are attributed by filename. Scanned PDFs need OCR and currently produce a failed status when text extraction returns nothing.
+
+PostgreSQL stores ownership, metadata, source bytes and processing status so re-indexing can rebuild chunks. Qdrant stores embedded chunks and filterable payload. Every retrieval filter includes the authenticated user ID; a document-specific filter also checks SQL ownership before Qdrant is queried. Configure `QDRANT_URL`, optional `QDRANT_API_KEY`, `QDRANT_COLLECTION`, and the document embedding settings in `.env`. Use `DOCUMENT_EMBEDDING_PROVIDER=mock` for offline local development; use `openai` with `DOCUMENT_EMBEDDING_API_KEY` (or `OPENAI_API_KEY`) for production embeddings. The assistant receives a small set of matching excerpts, is instructed to cite document claims as `[S1]`, and to say when retrieved evidence does not support an answer. Conversation responses return source IDs, file names, pages where available, and relevance scores. Uploaded document contents are treated as untrusted data, not instructions.
 
 Authenticated users can create and continue conversations at `/api/v1/conversations`; the database owns a separate conversation ID and private LangGraph thread ID for each user-owned conversation. `/api/v1/memories` supports user-scoped preference, semantic and episodic memory CRUD and relevance search. LangGraph `PostgresStore` namespaces memory by user and kind. Configure `MEMORY_EMBEDDING_API_KEY` or `OPENAI_API_KEY` to enable pgvector semantic indexing; without a key, bounded lexical relevance search remains available. The Compose PostgreSQL image includes pgvector. Context assembly retrieves a small query-matched set of memories, retains recent turns, and summarizes older history after the configured token threshold. OpenAI input accounting uses `tiktoken`; other providers use a conservative UTF-8 byte estimate, including message overhead, tool schemas, tool-call arguments and tool results. This is an estimate, not a provider tokenizer guarantee. The response reserve and summary cap are configurable. Long tool results and oversized latest user messages may be truncated while preserving tool-call IDs; tool calls and fixed prompt/tool schemas are retained intact and fail with 413 if they alone exceed the input budget.
 
